@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick BCR check</title>
+<meta name="claude:search" content="A quick screening calculator for transport schemes. Enter capital cost, build time, operating cost, journeys a day, minutes saved and journey purpose to see the benefit-cost ratio at the 3.0% and 3.5% discount rates, switching values, a tornado chart of sensitivities and cumulative discounted net benefits. A concept prototype for a client-facing web tool, similar to an online appraisal or value-for-money calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0E1A1D);--ink:light-dark(#14191C,#EEF3F4);--mut:light-dark(#56626A,#A6B4B9);--line:light-dark(#E2E7EA,#23363C);--pan:light-dark(#F5F7F8,#13252B);--band:light-dark(#00333B,#061F24);--a:light-dark(#D4692D,#E07A3E);--b:light-dark(#00849E,#2FA3B6);--soft:light-dark(#FBEEE5,#2A1C14);--neg:light-dark(#B23A1E,#F08A66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Schibsted Grotesk',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#EEF3F4;padding:28px 0 26px}
+header h1{font-size:clamp(32px,5vw,48px);font-weight:700;letter-spacing:-.01em}
+header p{margin:8px 0 0;max-width:62ch;color:#C9D8DB;font-size:17px}
+header .tag{display:inline-block;margin-top:14px;font-size:13px;color:#C9D8DB;border:1px solid #2E5A61;border-radius:999px;padding:3px 12px}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Quick BCR check</h1>
+    <p>What the 2026 discount rate does to a transport scheme, from a few simple inputs. A screening answer in a minute, with every assumption shown.</p>
+    <span class="tag">Concept prototype by Gideon Morrison-Wood · screening tool, not a TAG appraisal · not an Arcadis product</span>
+  </div>
+</header>
+
+<style>
+main.wrap{padding:28px 20px 8px}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--pan);border-radius:12px;padding:18px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}
+.presets button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 12px;min-height:44px;font-size:14px}
+.presets button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{margin-bottom:12px}
+.f label{display:block;font-weight:500;font-size:15px;margin-bottom:4px}
+.f .row{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.f input{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:10px 12px;min-height:44px;width:100%}
+.f .u{padding:0 12px;color:var(--mut);font-size:14px;white-space:nowrap}
+.f small{display:block;color:var(--mut);font-size:13px;margin-top:3px}
+h3.gh{font-size:15px;color:var(--mut);font-weight:500;margin:14px 0 8px;border-top:1px solid var(--line);padding-top:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.seg button{flex:1;border:0;background:var(--bg);color:var(--ink);min-height:44px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.derived{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:14px;margin:0 0 12px}
+.derived b{font-size:17px}
+details.adv{margin-top:6px;border-top:1px solid var(--line);padding-top:10px}
+details.adv summary{cursor:pointer;font-weight:500;min-height:32px}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.reset{background:none;border:0;color:var(--mut);text-decoration:underline;padding:8px 0;min-height:44px;font-size:14px}
+</style>
+<main class="wrap">
+<div class="grid">
+  <section class="panel" aria-label="Scheme inputs">
+    <h2 style="font-size:20px">Your scheme</h2>
+    <div class="presets" id="presets"></div>
+    <h3 class="gh">Costs</h3><div id="g-c"></div>
+    <h3 class="gh">Benefits</h3>
+    <div class="seg" id="seg"><button type="button" data-m="j">From journeys</button><button type="button" data-m="d">Enter £m a year</button></div>
+    <div id="g-b"></div><div id="g-d"></div>
+    <p class="derived" id="derived" aria-live="polite"></p>
+    <div id="g-g"></div>
+    <details class="adv">
+      <summary>Appraisal settings</summary>
+      <div id="adv" style="margin-top:10px"></div>
+    </details>
+    <p class="note">All money is in 2023 prices, the TAG Data Book base year, and discounted to 2023. Construction starts in 2026. Examples are illustrative, not real schemes.</p>
+    <button class="reset" id="reset" type="button">Reset to the example</button>
+  </section>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:22px}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero .main{grid-column:1/-1}}
+.k{border-top:4px solid var(--line);padding-top:10px}
+.k.main{border-color:var(--a)}.k.old{border-color:var(--b)}
+.k .lab{font-size:14px;color:var(--mut)}
+.k .v{font-size:clamp(34px,5vw,52px);font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.k .s{font-size:14px;color:var(--mut)}
+.band{display:inline-block;margin-top:6px;font-size:13px;font-weight:500;border-radius:999px;padding:2px 10px;background:var(--soft);color:var(--ink)}
+.lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 26px}
+@media(max-width:600px){.lines{grid-template-columns:minmax(0,1fr)}}
+.lines div{background:var(--pan);border-radius:10px;padding:12px 14px;font-size:15px}
+.lines b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+h3{font-size:19px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 10px}
+</style>
+  <section aria-label="Results">
+    <div class="hero">
+      <div class="k main"><div class="lab">BCR at 3.0% (2026 Green Book)</div><div class="v" id="b30"></div><span class="band" id="band"></span></div>
+      <div class="k old"><div class="lab">BCR at 3.5% (previous rate)</div><div class="v" id="b35"></div></div>
+      <div class="k"><div class="lab">Change from the rate cut</div><div class="v" id="chg"></div><div class="s" id="chgs"></div></div>
+    </div>
+    <div class="lines">
+      <div>Benefits could fall by<b id="sv1"></b>before the BCR drops below 1</div>
+      <div>Capital cost could rise by<b id="sv2"></b>before the BCR drops below 1</div>
+      <div>Discounted net benefits turn positive in<b id="pay"></b>at 3.0%</div>
+    </div>
+
+<style>
+.chart{position:relative;margin-bottom:26px}
+.chart svg{display:block;width:100%;height:260px;touch-action:none}
+.chart text{font:12px 'Schibsted Grotesk',system-ui,sans-serif;fill:var(--mut)}
+.leg{display:flex;gap:18px;font-size:14px;color:var(--mut);margin:0 0 6px;flex-wrap:wrap}
+.leg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgb(0 0 0 / .12);display:none;white-space:nowrap}
+</style>
+    <h3>Cumulative discounted net benefit</h3>
+    <p class="sub">Benefits less costs, discounted to 2023, added up year by year. Where each line crosses zero, the scheme has paid back in present-value terms.</p>
+    <div class="leg"><span><i style="background:var(--a)"></i>3.0% discount rate</span><span><i style="background:var(--b)"></i>3.5% discount rate</span></div>
+    <div class="chart" id="chartbox"><svg id="chart" role="img" aria-label="Cumulative discounted net benefit by year at 3.0% and 3.5%"></svg><div class="tip" id="tip"></div></div>
+
+<style>
+.tor{margin-bottom:26px}
+.tr{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.tr .n{font-size:14px}
+.tr .n small{display:block;color:var(--mut);font-size:13px}
+.bar{position:relative;height:30px}
+.bar .lo,.bar .hi{position:absolute;top:5px;height:20px}
+.bar .lo{background:var(--neg);border-radius:4px 0 0 4px}
+.bar .hi{background:var(--ink);border-radius:0 4px 4px 0;opacity:.8}
+.bar .base{position:absolute;top:0;bottom:0;width:2px;background:var(--a)}
+.bar span{position:absolute;top:6px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:600px){.tr{grid-template-columns:minmax(0,1fr)}}
+</style>
+    <h3>What moves the answer</h3>
+    <p class="sub">BCR at 3.0% when one input changes. The orange line is your central case; red bars are the downside, dark bars the upside.</p>
+    <div class="tor" id="tor"></div>
+
+<style>
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-bottom:26px}
+th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);font-size:15px}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--mut);font-size:14px}
+</style>
+    <h3>The numbers</h3>
+    <p class="sub">Present values in £m, 2023 prices, discounted to 2023.</p>
+    <table><thead><tr><th>Measure</th><th>At 3.0%</th><th>At 3.5%</th></tr></thead><tbody id="tbl"></tbody></table>
+
+<style>
+.cta{background:var(--band);color:#EEF3F4;border-radius:12px;padding:20px;margin-bottom:26px}
+.cta p{margin:0 0 14px;max-width:68ch;color:#D7E3E5}
+.cta strong{color:#fff}
+.cta .btns{display:flex;flex-wrap:wrap;gap:10px}
+.cta button{border:0;border-radius:8px;padding:10px 16px;min-height:44px;font-weight:500}
+.cta .go{background:#E07A3E;color:#14191C}
+.cta .cp{background:transparent;color:#EEF3F4;border:1px solid #4A6E74}
+.cta .msg{margin-top:12px;font-size:14px;color:#C9D8DB;display:none}
+</style>
+    <div class="cta" aria-live="polite">
+      <p id="ctaText"></p>
+      <div class="btns"><button class="go" id="go" type="button">Ask for a full re-appraisal</button><button class="cp" id="cp" type="button">Copy summary</button></div>
+      <div class="msg" id="msg"></div>
+    </div>
+  </section>
+</div>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mut);font-size:14px}
+footer h3{color:var(--ink);font-size:16px;margin-bottom:6px}
+footer ul{margin:0 0 14px;padding-left:18px;max-width:90ch}
+footer li{margin-bottom:4px}
+</style>
+<footer>
+  <div class="wrap">
+    <h3>Method and assumptions</h3>
+    <ul>
+      <li>All money is in 2023 prices, the TAG base year, and discounted to 2023, as TAG reports. Capital cost, with the optimism bias uplift, is spread evenly over the construction years from 2026. Benefits and operating costs run for the appraisal period from opening.</li>
+      <li>Benefits from journeys are person journeys a day, times days a year, times minutes saved, times a blended value of time, plus other benefits as a percentage of the time savings. The blend weights TAG Data Book v2.03 (May 2026) values from table A1.3.1, in 2023 prices and values: £25.23 an hour for business travel (all-mode average), £13.04 for commuting and £5.95 for other purposes, at factor cost. These are converted to market prices at 1.19, the ratio between market price and resource cost in TAG’s own tables. The default purpose split (10% business, 30% commuting, 60% other) is illustrative; use the split for your mode from TAG Data Book table A1.3.4 or your model. The value of time grows from 2023 at the stated rate, which TAG ties to real GDP per head. TAG unit A1.3 values reliability through reliability ratios (0.4 for cars and 1.4 for public transport).</li>
+      <li>Traffic grows at the stated rate for the stated number of years, then stays flat. No residual value, revenues, indirect tax correction or wider economic impacts are included.</li>
+      <li>Discounting uses a flat rate across the period: 3.0%, the Green Book rate from October 2026, and 3.5%, the previous rate. The Green Book’s lower long-term rates are not applied.</li>
+      <li>The value for money band follows DfT’s BCR categories (poor below 1, low 1 to 1.5, medium 1.5 to 2, high 2 to 4, very high 4 and above). DfT announced in November 2026 that it is moving away from these categories, so the band is shown for reference only.</li>
+      <li>Set the optimism bias uplift from TAG unit A1.2 for the scheme type and stage. The default appraisal period is 60 years from opening, as in TAG unit A1.1.</li>
+    </ul>
+    <h3>Sources</h3>
+    <p style="margin:0;max-width:90ch">HM Treasury, The Green Book (February 2026) and Green Book Discount Rate Review 2026: HM Treasury response (October 2026); DfT, TAG forthcoming changes on the value for money framework and the discount rate (November 2026); DfT, Value for Money Framework; DfT, TAG units A1.1 (cost-benefit analysis), A1.2 (scheme costs) and A1.3 (user and provider impacts, May 2026); DfT, TAG Data Book v2.03 (May 2026), tables A1.3.1 and A1.3.4.</p>
+  </div>
+</footer>
+
+<script>
+{
+const FIELDS=[
+ {id:'cap',g:'c',lab:'Capital cost',u:'£m',step:1,min:1,hint:'2023 prices, before optimism bias'},
+ {id:'build',g:'c',lab:'Years to opening',u:'years',step:1,min:1,max:15},
+ {id:'opex',g:'c',lab:'Operating and maintenance cost',u:'£m a year',step:0.1,min:0},
+ {id:'trips',g:'b',lab:'Person journeys a day using the scheme',u:'journeys',step:500,min:0,hint:'For road schemes, vehicles times average occupancy'},
+ {id:'mins',g:'b',lab:'Minutes saved per journey',u:'minutes',step:0.5,min:0,hint:'Include shorter waits and interchange'},
+ {id:'biz',g:'b2',lab:'On business',u:'%',step:1,min:0,max:100},
+ {id:'com',g:'b2',lab:'Commuting',u:'%',step:1,min:0,max:100},
+ {id:'oth',g:'b3',lab:'Other benefits',u:'% of time',step:5,min:0,max:200,hint:'Reliability, safety and emissions, as a share of time savings'},
+ {id:'ben',g:'d',lab:'Benefits in the opening year',u:'£m a year',step:0.5,min:0,hint:'All monetised benefits, such as time savings, reliability, safety and emissions'},
+ {id:'g',g:'g',lab:'Traffic growth',u:'% a year',step:0.1,min:-5,max:10},
+ {id:'days',g:'a',lab:'Days a year at this level of use',u:'days',step:5,min:1,max:366},
+ {id:'vg',g:'a',lab:'Growth in the value of time',u:'% a year',step:0.1,min:0,max:5,hint:'From 2023; TAG links it to real GDP per head'},
+ {id:'ob',g:'a',lab:'Optimism bias on capital',u:'%',step:1,min:0,max:200,hint:'From TAG A1.2 for the scheme type and stage'},
+ {id:'yrs',g:'a',lab:'Appraisal period from opening',u:'years',step:1,min:10,max:100},
+ {id:'gcap',g:'a',lab:'Years of benefit growth',u:'years',step:1,min:0,max:100,hint:'Benefits stay flat after this'}
+];
+const VOT={b:30.02,c:15.52,o:7.08};
+const COMMON={biz:10,com:30,oth:20,days:300,vg:1.5,ob:15,yrs:60,gcap:20,bm:'j'};
+const PRESETS=[
+ {n:'Bus rapid transit',v:{...COMMON,cap:400,build:3,opex:4,trips:25000,mins:9,oth:30,ben:26,g:1}},
+ {n:'Junction upgrade',v:{...COMMON,cap:120,build:2,opex:0.6,trips:30000,mins:3,ben:10,g:1.5}},
+ {n:'Rail line upgrade',v:{...COMMON,cap:600,build:5,opex:5,trips:38000,mins:10,oth:30,ben:43,g:1.5,ob:40}}
+];
+const KEY='bcr-check-v3';
+let st={...PRESETS[0].v},pre=0;
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.v){st={...st,...s.v};pre=s.p??-1}}catch(e){}
+const $=id=>document.getElementById(id);
+const fmt=(x,d=2)=>Number.isFinite(x)?x.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}):'n/a';
+const m=x=>'£'+Math.round(x).toLocaleString('en-GB')+'m';
+
+const field=f=>`<div class="f"><label for="i-${f.id}">${f.lab}</label><div class="row"><input id="i-${f.id}" type="number" inputmode="decimal" step="${f.step}" min="${f.min??''}" max="${f.max??''}" value="${st[f.id]}"><span class="u">${f.u}</span></div>${f.hint?`<small>${f.hint}</small>`:''}</div>`;
+const grp=g=>FIELDS.filter(f=>f.g===g).map(field).join('');
+$('g-c').innerHTML=grp('c');$('g-b').innerHTML=grp('b')+`<p class="note" style="margin:-4px 0 6px;font-weight:500;color:var(--ink)">Journey purpose</p><div class="two">${grp('b2')}</div><p class="note" style="margin:-4px 0 12px" id="mixnote"></p>`+grp('b3');
+$('g-d').innerHTML=grp('d');$('g-g').innerHTML=grp('g');$('adv').innerHTML=grp('a');
+const vot=p=>{const b=Math.min(100,Math.max(0,p.biz)),c=Math.min(100-b,Math.max(0,p.com));return(b*VOT.b+c*VOT.c+(100-b-c)*VOT.o)/100};
+const eff=p=>p.bm==='d'?{...p,vgx:0}:{...p,ben:p.trips*p.days*p.mins/60*vot(p)*(1+p.oth/100)/1e6,vgx:p.vg/100};
+const drawSeg=()=>{for(const b of $('seg').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.m===st.bm));$('g-b').hidden=st.bm!=='j';$('g-d').hidden=st.bm!=='d';document.querySelector('label[for=i-g]').textContent=st.bm==='j'?'Traffic growth':'Benefit growth'};
+const drawPresets=()=>{$('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===pre}">${p.n}</button>`).join('')};
+drawPresets();
+
+function model(p,r){
+  const b=Math.max(1,Math.round(p.build)),yrs=Math.max(1,Math.round(p.yrs)),gc=Math.max(0,Math.round(p.gcap));
+  const capT=p.cap*(1+p.ob/100);let pvb=0,pvk=0,pvo=0,cum=0,pay=null;const ser=[];
+  for(let t=0;t<b+yrs;t++){
+    const d=Math.pow(1+r,-(t+3)),w=Math.pow(1+(p.vgx||0),t+3);const k=t<b?capT/b:0;let B=0,O=0;
+    if(t>=b){const j=t-b;B=p.ben*w*Math.pow(1+p.g/100,Math.min(j,gc));O=p.opex}
+    pvb+=B*d;pvk+=k*d;pvo+=O*d;cum+=(B-k-O)*d;ser.push(cum);
+    if(pay===null&&t>=b&&cum>=0)pay=t;
+  }
+  const pvc=pvk+pvo;return{pvb,pvk,pvo,pvc,bcr:pvc>0?pvb/pvc:NaN,npv:pvb-pvc,ser,pay};
+}
+const band=x=>x<1?'Poor':x<1.5?'Low':x<2?'Medium':x<4?'High':'Very high';
+
+function read(){for(const f of FIELDS){const v=parseFloat($('i-'+f.id).value);if(Number.isFinite(v))st[f.id]=v}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:st,p:pre}))}catch(e){}}
+
+let A,Bm;
+function render(){
+  const E=eff(st);A=model(E,0.03);Bm=model(E,0.035);
+  if(st.bm==='j'){const v=vot(st),t=st.trips*st.days*st.mins/60*v/1e6,f=Math.pow(1+st.vg/100,st.build+3);$('mixnote').textContent=`Other purposes: ${fmt(Math.max(0,100-Math.min(100,st.biz)-Math.min(100-Math.min(100,st.biz),st.com)),0)}%. Blended value of time £${fmt(v)} an hour (2023 prices and values).`;$('derived').innerHTML=`Benefits in the opening year <b>£${fmt(E.ben*f,1)}m</b><br>£${fmt(t*f,1)}m of time savings plus £${fmt((E.ben-t)*f,1)}m of other benefits, 2023 prices, with the value of time grown to ${2026+Math.round(st.build)}`}else{$('derived').innerHTML=`Benefits in the opening year <b>£${fmt(E.ben,1)}m</b>, 2023 prices`}
+  $('b30').textContent=fmt(A.bcr);$('b35').textContent=fmt(Bm.bcr);
+  $('band').textContent='DfT band, for reference: '+band(A.bcr);
+  const ch=(A.bcr/Bm.bcr-1)*100;
+  $('chg').textContent=(ch>=0?'+':'')+fmt(ch,1)+'%';
+  $('chgs').textContent='NPV up '+m(A.npv-Bm.npv)+' to '+m(A.npv);
+  $('sv1').textContent=A.bcr>1?fmt((1-1/A.bcr)*100,0)+'%':'already below 1';
+  const capRise=A.pvk>0?((A.pvb-A.pvo)/A.pvk-1)*100:NaN;
+  $('sv2').textContent=A.bcr>1?fmt(capRise,0)+'%':'already below 1';
+  $('pay').textContent=A.pay===null?'not within the period':String(2026+A.pay);
+  $('tbl').innerHTML=[['Benefits',A.pvb,Bm.pvb],['Capital cost incl. optimism bias',A.pvk,Bm.pvk],['Operating cost',A.pvo,Bm.pvo],['Total cost',A.pvc,Bm.pvc],['Net present value',A.npv,Bm.npv]].map(r=>`<tr><td>${r[0]}</td><td>${fmt(r[1],0)}</td><td>${fmt(r[2],0)}</td></tr>`).join('')+`<tr><td><b>BCR</b></td><td><b>${fmt(A.bcr)}</b></td><td><b>${fmt(Bm.bcr)}</b></td></tr>`;
+  $('ctaText').innerHTML=`At the 2026 rate this scheme’s BCR moves from <strong>${fmt(Bm.bcr)}</strong> to <strong>${fmt(A.bcr)}</strong>. A full re-appraisal would update the demand evidence and TAG values, add impacts this check leaves out, and set out the strategic case under DfT’s new framework.`;
+  drawTor();draw();save();
+}
+
+function drawTor(){
+  const E=eff(st),base=A.bcr,v=(o)=>model({...E,...o},0.03).bcr;
+  const rows=[
+    ['Benefits','±20%',v({ben:E.ben*0.8}),v({ben:E.ben*1.2})],
+    ['Capital cost','±20%',v({cap:st.cap*1.2}),v({cap:st.cap*0.8})],
+    [st.bm==='j'?'Traffic growth':'Benefit growth','±1 point a year',v({g:st.g-1}),v({g:st.g+1})],
+    ['Construction time','+2 years, −1 year',v({build:st.build+2}),v({build:Math.max(1,st.build-1)})],
+    ['Operating cost','±20%',v({opex:st.opex*1.2}),v({opex:st.opex*0.8})],
+    ['Discount rate','3.5% against 3.0%',Bm.bcr,base]
+  ].sort((a,b)=>Math.abs(b[3]-b[2])-Math.abs(a[3]-a[2]));
+  const lo=Math.min(...rows.map(r=>Math.min(r[2],r[3])),base),hi=Math.max(...rows.map(r=>Math.max(r[2],r[3])),base);
+  const pad=(hi-lo)*0.28||0.1,L=lo-pad,H=hi+pad,x=z=>((z-L)/(H-L))*100;
+  $('tor').innerHTML=rows.map(r=>{
+    const lo2=Math.min(r[2],r[3]),hi2=Math.max(r[2],r[3]),a=Math.min(lo2,base),b=Math.max(hi2,base);
+    return `<div class="tr"><div class="n">${r[0]}<small>${r[1]}</small></div><div class="bar">
+    <div class="lo" style="left:${x(a)}%;width:${x(base)-x(a)}%"></div><div class="hi" style="left:${x(base)}%;width:${x(b)-x(base)}%"></div>
+    <div class="base" style="left:${x(base)}%"></div>
+    <span style="right:${100-x(a)+1}%">${fmt(a)}</span><span style="left:${x(b)+1}%">${fmt(b)}</span></div></div>`}).join('');
+}
+
+const svg=$('chart'),tip=$('tip');let geo=null;
+function draw(){
+  if(!A)return;const W=svg.clientWidth||600,Hh=260,ml=56,mr=46,mt=14,mb=28;
+  const n=A.ser.length,all=[...A.ser,...Bm.ser,0];const ymin=Math.min(...all),ymax=Math.max(...all);
+  const X=t=>ml+(t/(n-1))*(W-ml-mr),Y=y=>mt+(1-(y-ymin)/((ymax-ymin)||1))*(Hh-mt-mb);
+  const step=niceStep((ymax-ymin)/4);let ticks='';
+  for(let y=Math.ceil(ymin/step)*step;y<=ymax;y+=step){ticks+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${ml-8}" y="${Y(y)+4}" text-anchor="end">${y<0?'−':''}£${Math.abs(Math.round(y)).toLocaleString('en-GB')}m</text>`}
+  let xt='';const xs=W<520?20:10;for(let t=0;t<n;t+=xs){xt+=`<text x="${X(t)}" y="${Hh-8}" text-anchor="middle">${2026+t}</text>`}
+  const path=s=>s.map((v,t)=>(t?'L':'M')+X(t).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+  const ea=A.ser[n-1],eb=Bm.ser[n-1];let ya=Y(ea),yb=Y(eb);if(Math.abs(ya-yb)<16){const mid=(ya+yb)/2;ya=mid+(ea>=eb?-8:8);yb=mid+(ea>=eb?8:-8)}
+  svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);
+  svg.innerHTML=ticks+`<line x1="${ml}" x2="${W-mr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mut)" stroke-width="1"/>`+xt+
+   `<path d="${path(Bm.ser)}" fill="none" stroke="var(--b)" stroke-width="2"/><path d="${path(A.ser)}" fill="none" stroke="var(--a)" stroke-width="2"/>`+
+   `<text x="${W-mr+6}" y="${ya+4}" style="fill:var(--ink)">3.0%</text><text x="${W-mr+6}" y="${yb+4}" style="fill:var(--ink)">3.5%</text>`+
+   `<line id="xh" y1="${mt}" y2="${Hh-mb}" stroke="var(--mut)" stroke-dasharray="3 3" visibility="hidden"/><circle id="da" r="5" fill="var(--a)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/><circle id="db" r="5" fill="var(--b)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>`;
+  geo={X,Y,n,ml,mr,W};
+}
+function niceStep(r){const p=Math.pow(10,Math.floor(Math.log10(r||1))),f=r/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
+function hover(e){
+  if(!geo)return;const rect=svg.getBoundingClientRect(),px=(e.clientX-rect.left)*(geo.W/rect.width);
+  let t=Math.round((px-geo.ml)/((geo.W-geo.ml-geo.mr))*(geo.n-1));t=Math.max(0,Math.min(geo.n-1,t));
+  const xh=$('xh'),da=$('da'),db=$('db');if(!xh)return;
+  [xh,da,db].forEach(el=>el.setAttribute('visibility','visible'));
+  xh.setAttribute('x1',geo.X(t));xh.setAttribute('x2',geo.X(t));
+  da.setAttribute('cx',geo.X(t));da.setAttribute('cy',geo.Y(A.ser[t]));db.setAttribute('cx',geo.X(t));db.setAttribute('cy',geo.Y(Bm.ser[t]));
+  tip.style.display='block';tip.innerHTML=`<b>${2026+t}</b><br>3.0%: ${m(A.ser[t])}<br>3.5%: ${m(Bm.ser[t])}`;
+  const sx=geo.X(t)*rect.width/geo.W;tip.style.left=Math.min(sx+12,rect.width-tip.offsetWidth)+'px';tip.style.top='12px';
+}
+function leave(){tip.style.display='none';['xh','da','db'].forEach(i=>{const el=$(i);if(el)el.setAttribute('visibility','hidden')})}
+svg.addEventListener('pointermove',hover);svg.addEventListener('pointerleave',leave);
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+document.addEventListener('input',e=>{if(e.target.matches('.f input')){read();pre=-1;drawPresets();render()}});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pre=+b.dataset.i;st={...PRESETS[pre].v};for(const f of FIELDS)$('i-'+f.id).value=st[f.id];drawPresets();drawSeg();render()});
+$('reset').addEventListener('click',()=>{pre=0;st={...PRESETS[0].v};for(const f of FIELDS)$('i-'+f.id).value=st[f.id];drawPresets();drawSeg();render()});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m==='d'&&st.bm==='j'){st.ben=Math.round(eff(st).ben*Math.pow(1+st.vg/100,st.build+3)*10)/10;st.g=Math.round((st.g+st.vg)*10)/10;$('i-ben').value=st.ben;$('i-g').value=st.g}st.bm=b.dataset.m;drawSeg();render()});
+const msg=t=>{const el=$('msg');el.textContent=t;el.style.display='block'};
+$('go').addEventListener('click',()=>msg('In a live version this would send the scheme details to a named transport advisory contact and log the enquiry against the client account. This prototype sends nothing.'));
+$('cp').addEventListener('click',async()=>{
+  const E=eff(st);const bt=st.bm==='j'?`${st.trips.toLocaleString('en-GB')} journeys a day saving ${st.mins} minutes each at a blended value of time of £${fmt(vot(st))} an hour`:`benefits of £${fmt(E.ben,1)}m a year`;const s=`Quick BCR check (screening only): capital £${st.cap}m over ${st.build} years, ${bt} growing ${st.g}% a year, operating cost £${st.opex}m a year, optimism bias ${st.ob}%. BCR ${fmt(Bm.bcr)} at 3.5% and ${fmt(A.bcr)} at 3.0%. Benefits could fall ${A.bcr>1?fmt((1-1/A.bcr)*100,0)+'%':'0%'} before the BCR drops below 1.`;
+  try{await navigator.clipboard.writeText(s);msg('Summary copied.')}catch(e){msg(s)}
+});
+drawSeg();render();
+}
+</script>
+</body>
+</html>
